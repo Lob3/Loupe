@@ -1,0 +1,11 @@
+/build/
+/Loupe.exe
+/Loupe-*-Windows-x64.zip
+*.pdb
+*.user
+*.suo
+.vs/
+bin/
+obj/
+settings.ini
+settings.ini.tmp
