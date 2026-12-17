@@ -1,4 +1,4 @@
-LOUPE 1.4    /    FULL-SCREEN VIDEO ZOOM
+LOUPE 1.4.1    /    FULL-SCREEN VIDEO MAGNIFIER
 
 Extract the ZIP, close any previous copy and double-click Loupe.exe.
 Runs on 64-bit Windows 10 or 11. No installation or administrator access
@@ -6,33 +6,43 @@ is required.
 
 QUICK START
 
-1. Loupe opens in Full screen. Pick Uniform zoom for an even picture
-   or Keep edges visible to see the entire frame while zooming.
-2. Drag Zoom to the magnification you want. The range is 1× to 8× in
+1. Choose Full screen. Pick Uniform scale for an even picture or
+   Keep edges visible to see the entire frame at any scale.
+2. Drag the Scale slider to set the magnification from 1× to 8× in
    0.25× steps. The arrow keys adjust the slider one step at a time.
-3. Choose Fullscreen test or Open clip. Loupe starts with the switch off.
-4. Press F8 to enable hold-to-zoom. Press and hold the right mouse
-   button to zoom. Release it to return to 1×.
-5. Press F8 again to disable zoom, even while holding the button.
+3. Adjust Transition to choose how slowly the picture changes size.
+   Loupe starts at 350 ms. Move the slider right for a slower change.
+4. Choose Fullscreen test or Open clip. Loupe starts with the switch off.
+5. Press F8 to turn Loupe on. Hold the right mouse button to magnify
+   the picture. Release it to return to 1×.
+6. Press F8 again to turn Loupe off, even while holding the button.
    Esc closes the test or clip.
 
-F8 only changes the master switch. It never latches the zoom on.
-The switch at the top right does the same thing. Click the shortcut
-at the bottom left to rebind it. The smaller 1× and zoom buttons in
-the chart change the preview only.
+F8 controls the master switch. The switch at the top right does the
+same thing. Click the shortcut at the bottom left to rebind it.
+
+TRANSITION
+
+The picture starts slowly, speeds up and settles at your chosen scale.
+Release the button and it eases back to 1×. If you change direction
+partway through, the picture continues from its current size.
+
+Transition sets the time for a full change in either direction. Choose
+from 0 to 1000 ms in 50 ms steps. Set it to 0 for Instant. Try the
+two buttons in the top right of the preview to compare speeds.
+Turning Loupe off with F8 always restores the original view immediately.
 
 FULL SCREEN
 
-Uniform zoom enlarges the picture around the display centre. It fills
+Uniform scale enlarges the picture around the display centre. It fills
 the display without a separate lens or a gap around the enlarged area.
 The outer edges move off screen. At 2.5× you see the middle 40% of the
-original width and height. Lower Zoom to see more of the picture.
+original width and height. Reduce the scale to see more of the picture.
 
-Keep edges visible applies the selected zoom in the middle and compresses
-the rest of the frame towards the sides, top and bottom. This keeps the
-edges visible. Shapes near the edges can stretch or bend, especially
-at high zoom. Try Fullscreen test to compare the two modes. Look for the
-four green marks near the edges of the chart.
+Keep edges visible enlarges the centre and compresses the picture
+towards the sides, top and bottom. Shapes near the edges can stretch
+or bend, especially at high magnification. Try Fullscreen test to compare
+the two modes. Look for the four green marks near the edges of the chart.
 
 The chart and its marks appear only in the preview and test. Full screen
 uses the entire selected display and needs no size or position adjustment.
@@ -59,23 +69,23 @@ or centre mark. Anything outside this circle stays at 1×. Marks in
 the source picture enlarge with the picture.
 
 Diameter sets the size of the large circle from 400 to 800 pixels at
-1080p. Zoom sets the magnification within it. Start at 4× with both
+1080p. Scale sets the magnification within it. Start at 4× with both
 offsets at zero. At 1× the overlay is hidden.
 
 Round starts with a smaller 280-pixel circle. Box starts at (840, 432)
 and measures 240 × 200. Each fit is saved separately.
-All four modes share one zoom setting. Reset restores the selected
+All four modes share one scale setting. Reset restores the selected
 fit. All dimensions scale with display height.
 
-With Large, Round or Box selected, choose Fit to sight with a paused
+With Large, Round or Box selected, choose Adjust lens with a paused
 frame behind Loupe or press F in the built-in player. Drag inside the
 outline to move it. Drag the rim or handles to resize it. Arrows nudge
 the outline. Shift + arrows resize it. Enter saves the fit. Esc cancels.
 
-The lens stays in a fixed position. It does not track a moving sight.
+The lens stays in a fixed position as objects move across the picture.
 For the two smaller fits, leave a little space inside the border.
-Zoom is anchored at the display centre.
-The live desktop renderer rounds to source pixels. At higher zoom,
+Magnification is anchored at the display centre.
+The live desktop renderer rounds to source pixels. At higher settings,
 the live circular edge can look slightly stepped. The clip player
 uses a smooth mask.
 
@@ -83,7 +93,7 @@ FILM A COMPARISON
 
 Open clip or drag an H.264 MP4 into Loupe. Space pauses and resumes.
 The left and right arrows seek five seconds.
-With zoom enabled, hold and release the right button on a paused
+With Loupe on, hold and release the right mouse button on a paused
 frame to compare the exact same instant. Esc returns to the controls.
 
 Loupe does not record video. Use a recorder such as OBS Display Capture
@@ -93,8 +103,8 @@ fullscreen and some graphics surfaces may hide a desktop overlay.
 Use Open clip if the external player cannot be magnified.
 
 Use recorded Siege footage for comparisons. Ubisoft prohibits programs
-that give an unfair advantage. Loupe has no Ubisoft approval. It does
-not read game memory, generate input or control recoil.
+that give an unfair advantage. Loupe has no Ubisoft approval. It displays
+an enlarged image without reading game memory or generating input.
 
 BUILD AND TEST
 
@@ -104,9 +114,9 @@ from PowerShell to compile. Run .\Build.ps1 -Test on an interactive
 desktop to display temporary test patterns. The optional MP4 test
 uses FFmpeg. The tests simulate right-button states and report if
 Windows denies global key registration. Settings are saved in
-%LOCALAPPDATA%\Loupe\settings.ini. Upgrading opens Full screen with
-Uniform zoom and preserves your zoom level, lens fits, display and
-shortcut. Loupe remembers subsequent mode changes.
+%LOCALAPPDATA%\Loupe\settings.ini. Loupe keeps your view mode, scale,
+lens sizes, display and shortcut when you upgrade from 1.4. It also
+remembers your transition time.
 
 https://obsproject.com/kb/display-capture-sources
 https://www.ubisoft.com/en-us/game/rainbow-six/siege/news-updates/r8JQttOHXnT902HHbw7x3/player-protection-core-rules
