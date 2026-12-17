@@ -89,7 +89,7 @@ namespace Loupe
                 dc.PushTransform(new MatrixTransform(scale,0,0,scale,b.Width/2.0,b.Height/2.0));
                 dc.DrawDrawing(Plate);
                 dc.Pop();
-                // Reference marks on the test pattern show which edges survive the zoom.
+                // Reference marks show which edges stay visible at the chosen scale.
                 foreach (double side in new[] { .05, .95 })
                 {
                     dc.DrawLine(marker,new Point(b.Width*side,b.Height*.46),new Point(b.Width*side,b.Height*.54));

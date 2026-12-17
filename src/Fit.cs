@@ -110,7 +110,7 @@ namespace Loupe
             var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             info.Children.Add(new TextBlock
             {
-                Text = draft.Large ? "This circle marks the zoomed opening. Drag its edge to resize it."
+                Text = draft.Large ? "Loupe enlarges the area inside the circle. Drag the rim to resize it."
                      : draft.Circle ? "Drag inside to move the lens. Pull the rim to resize it."
                                     : "Drag the lens to move it. Pull a handle to resize it.",
                 FontWeight = FontWeights.SemiBold, FontSize = 15, Foreground = White

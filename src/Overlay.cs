@@ -20,13 +20,18 @@ namespace Loupe
 
         internal Layout On(Rectangle screen)
         {
+            return On(screen,Factor);
+        }
+
+        internal Layout On(Rectangle screen, double factor)
+        {
             double scale = screen.Height / 1080.0;
             int cx = screen.Left + screen.Width / 2, cy = screen.Top + screen.Height / 2;
-            double zoom = double.IsNaN(Factor) ? 4 : Math.Max(1, Math.Min(8, Factor));
-            if (FullScreen) return FullFrame.Create(screen, zoom, KeepEdges);
+            factor = double.IsNaN(factor) ? 4 : Math.Max(1, Math.Min(8, factor));
+            if (FullScreen) return FullFrame.Create(screen, factor, KeepEdges);
             int maxW = Math.Max(1, screen.Width / 2);
             int maxH = Math.Max(1, screen.Height / 2);
-            // The outside edge is defined entirely by the fit, at any zoom.
+            // The outside edge is defined entirely by the fit, at any scale.
             int halfW = Clamp((int)Math.Round(Width * scale / 2), 1, maxW);
             int halfH = Clamp((int)Math.Round(Height * scale / 2), 1, maxH);
             if (Circle) halfH = halfW = Math.Min(halfW, maxH);
@@ -36,7 +41,7 @@ namespace Loupe
             int dy = Clamp((int)Math.Round(Y * scale), -boundY, boundY);
             Rectangle mask = new Rectangle(cx+dx-halfW, cy+dy-halfH, 2*halfW, 2*halfH);
             int radius = Circle ? halfW : Clamp((int)Math.Round(Radius * scale), 0, Math.Min(halfW,halfH));
-            var layout = new Layout { Mask = mask, Radius = radius, Factor = zoom, Centre = new Point(cx,cy) };
+            var layout = new Layout { Mask = mask, Radius = radius, Factor = factor, Centre = new Point(cx,cy) };
             layout.Crop = layout.SourceFor(mask);
             return layout;
         }
@@ -50,10 +55,10 @@ namespace Loupe
         internal int Radius;
         internal double Factor;
         internal Point Centre;
-        internal ZoomTile[] ScreenTiles;
+        internal FrameTile[] ScreenTiles;
 
         // DWM rectangles use integer pixels. Round about the centre instead
-        // of the top left to keep symmetrical crops centred at fractional zoom.
+        // of the top left to keep symmetrical crops centred at fractional magnification.
         static int Snap(double value) { return (int)Math.Round(value,MidpointRounding.AwayFromZero); }
         internal Rectangle SourceFor(Rectangle dest)
         {
@@ -65,7 +70,7 @@ namespace Loupe
         internal Rectangle Project(Rectangle source)
         {
             // Project each shared source edge only one way. Only the outer
-            // edges absorb rounding when the diameter isn't divisible by zoom.
+            // edges absorb rounding when the diameter isn't divisible by the scale factor.
             return Rectangle.FromLTRB(
                 source.Left == Crop.Left ? Mask.Left : Centre.X + Snap((source.Left-Centre.X)*Factor),
                 source.Top == Crop.Top ? Mask.Top : Centre.Y + Snap((source.Top-Centre.Y)*Factor),
@@ -118,11 +123,12 @@ namespace Loupe
         readonly Timer timer = new Timer { Interval = 120 };
         IntPtr host, target;
         readonly List<IntPtr> thumbs = new List<IntPtr>();
-        ZoomTile[] panels;
+        FrameTile[] panels;
         Layout current;
         Rectangle targetBounds;
         bool shown;
         internal bool Active { get; private set; }
+        internal double Scale { get { return Active ? current.Factor : 1; } }
         internal event Action<string> Failed;
         internal Overlay() { timer.Tick += Refresh; }
         static void Require(bool ok, string operation)
@@ -148,7 +154,6 @@ namespace Loupe
                     "STATIC", "", 0x80000000, r.X, r.Y, r.Width, r.Height, Zero, Zero, GetModuleHandle(null), Zero);
                 Require(host != Zero, "Overlay creation");
                 Require(SetLayeredWindowAttributes(host, 0, 255, 2), "Overlay transparency");
-                panels = layout.ScreenTiles ?? BuildPanels(layout);
                 // Keep the host's background strictly inside the visible lens,
                 // including when the corners are set to a full semicircle.
                 int inset = Math.Min(layout.Radius, r.Height / 2 - 1);
@@ -159,12 +164,7 @@ namespace Loupe
                     DeleteObject(region);
                     throw new InvalidOperationException("Windows could not apply the lens shape.");
                 }
-                foreach (ZoomTile panel in panels)
-                {
-                    IntPtr thumb;
-                    Marshal.ThrowExceptionForHR(DwmRegisterThumbnail(host, target, out thumb));
-                    thumbs.Add(thumb);
-                }
+                SetPanels(layout);
                 Rect rect;
                 Require(GetWindowRect(target, out rect), "Window bounds");
                 Update(rect.Bounds);
@@ -173,13 +173,44 @@ namespace Loupe
             }
             catch { Disable(); throw; }
         }
+        internal void Render(Layout layout)
+        {
+            if (!Active || layout.Mask!=current.Mask || layout.Radius!=current.Radius)
+            {
+                Enable(layout);
+                return;
+            }
+            // Keep the same window and live video source throughout the move.
+            current = layout;
+            SetPanels(layout);
+            if (shown) Update(targetBounds);
+        }
+
+        void SetPanels(Layout layout)
+        {
+            int previous = panels==null ? 0 : panels.Length;
+            panels = layout.ScreenTiles ?? BuildPanels(layout);
+            while (thumbs.Count < panels.Length)
+            {
+                IntPtr thumb;
+                Marshal.ThrowExceptionForHR(DwmRegisterThumbnail(host,target,out thumb));
+                thumbs.Add(thumb);
+            }
+            // A curved edge can take fewer rectangles at a different scale.
+            // Hide unused thumbnails until needed again or the hold ends.
+            for (int i=panels.Length; i<previous; i++)
+            {
+                Thumbnail hidden = new Thumbnail { Flags=8, Visible=0 };
+                Marshal.ThrowExceptionForHR(DwmUpdateThumbnailProperties(thumbs[i],ref hidden));
+            }
+        }
         // DWM composites thumbnails above a window's region. Construct the
         // rounded mask from overlapping rectangles on the source pixel grid.
         // Sample the arc at equal angles, limiting compositor work at high DPI.
-        static ZoomTile[] BuildPanels(Layout layout)
+        static FrameTile[] BuildPanels(Layout layout)
         {
             int r = layout.Radius;
-            if (r == 0 || layout.Factor == 1) return new[] { new ZoomTile(layout.Crop,layout.Mask) };
+            if (r == 0 || layout.Factor == 1) return new[] { new FrameTile(layout.Crop,layout.Mask) };
             var panels = new List<Rectangle>();
             int steps = Math.Max(2, Math.Min(40, (int)Math.Ceiling(Math.PI*r/(2*layout.Factor))));
             for (int i=0; i<steps; ++i)
@@ -199,7 +230,7 @@ namespace Loupe
             if (panels.Count == 0) panels.Add(layout.Crop);
             // Prefer large, untrimmed panels in the middle of the lens.
             panels.Sort(delegate(Rectangle a, Rectangle b) { return (a.Width*a.Height).CompareTo(b.Width*b.Height); });
-            return panels.ConvertAll(a => new ZoomTile(a,layout.Project(a))).ToArray();
+            return panels.ConvertAll(a => new FrameTile(a,layout.Project(a))).ToArray();
         }
         void Update(Rectangle bounds)
         {
@@ -223,7 +254,8 @@ namespace Loupe
                     Destination = new Rect(dest), Source = new Rect(a) };
                 Marshal.ThrowExceptionForHR(DwmUpdateThumbnailProperties(thumbs[i], ref p));
             }
-            Require(SetWindowPos(host, Topmost, 0, 0, 0, 0, NoActivate | NoMove | NoSize | Show), "Showing the overlay");
+            if (!shown)
+                Require(SetWindowPos(host, Topmost, 0, 0, 0, 0, NoActivate | NoMove | NoSize | Show), "Showing the overlay");
             shown = true;
             targetBounds = bounds;
         }

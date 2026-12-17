@@ -16,9 +16,9 @@ using Screen = System.Windows.Forms.Screen;
 using RectI = System.Drawing.Rectangle;
 
 [assembly:AssemblyTitle("Loupe")]
-[assembly:AssemblyDescription("Full-screen video zoom")]
+[assembly:AssemblyDescription("Full-screen video magnifier")]
 [assembly:AssemblyProduct("Loupe")]
-[assembly:AssemblyVersion("1.4.0.0")]
+[assembly:AssemblyVersion("1.4.1.0")]
 
 namespace Loupe
 {
@@ -35,6 +35,8 @@ namespace Loupe
         readonly Slider[] sliders = new Slider[5];
         readonly TextBlock[] labels = new TextBlock[5];
         internal readonly Hold Control = new Hold();
+        readonly ScaleTransition liveMotion, previewMotion;
+        RectI liveBounds, previewBounds;
         readonly DispatcherTimer mouse = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(12) };
         readonly Func<bool> rightButton;
         readonly DispatcherTimer save = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
@@ -51,6 +53,8 @@ namespace Loupe
         {
             rightButton = buttonState ?? Hold.PhysicalRightButton;
             Options = new Preferences(directory);
+            liveMotion = new ScaleTransition(RenderLive);
+            previewMotion = new ScaleTransition(RenderPreview);
             using (Stream xaml = Assembly.GetExecutingAssembly().GetManifestResourceStream("Main.xaml"))
                 MainWindow = (Window)XamlReader.Load(xaml);
             MainWindow.Width = Math.Min(828,Math.Min(SystemParameters.WorkArea.Width - 16,(SystemParameters.WorkArea.Height - 16)*828/584));
@@ -73,8 +77,16 @@ namespace Loupe
             magnification.ValueChanged += delegate
             {
                 if (syncing) return;
-                Options.Zoom=magnification.Value;
+                Options.Magnification=magnification.Value;
                 Changed();
+            };
+            var transition=Get<Slider>("Transition");
+            transition.ValueChanged += delegate
+            {
+                if (syncing) return;
+                Options.TransitionMs=(int)Math.Round(transition.Value/50)*50;
+                ShowDuration();
+                QueueSave();
             };
             Connect("FullScreen",delegate { Options.Preset=Preferences.FullPreset; Changed(); });
             Get<RadioButton>("Uniform").Checked += delegate { SetEdges(false); };
@@ -83,8 +95,8 @@ namespace Loupe
             Connect("Round",delegate { Options.Preset=1; Changed(); });
             Connect("Box",delegate { Options.Preset=0; Changed(); });
             Sync();
-            Connect("Normal",delegate { SetPreview(false); });
-            Connect("Zoom",delegate { SetPreview(true); });
+            Connect("Normal",delegate { SetPreview(false,true); });
+            Connect("MagnifiedPreview",delegate { SetPreview(true,true); });
             Connect("Min",Minimise);
             Connect("Exit",MainWindow.Close);
             Connect("Ready",delegate { Control.SetEnabled(true); Minimise(); });
@@ -106,7 +118,7 @@ namespace Loupe
                 if (files != null && files.Length > 0 && File.Exists(files[0])) Play(files[0]);
             };
             Connect("Defaults",delegate { Options.ResetFit(); Changed(); });
-            Live.Failed += delegate(string message) { State(); Hint(message,true); };
+            Live.Failed += delegate(string message) { liveMotion.Stop(); State(); Hint(message,true); };
             Control.Changed += ApplyHold;
             mouse.Tick += delegate { ReadMouse(); };
             save.Tick += delegate { Save(); };
@@ -119,6 +131,8 @@ namespace Loupe
             {
                 closed = true;
                 mouse.Stop();
+                liveMotion.Stop();
+                previewMotion.Stop();
                 Control.Changed-=ApplyHold;
                 if(save.IsEnabled) Save();
                 if(ShortcutKey != null) ShortcutKey.Dispose();
@@ -193,7 +207,11 @@ namespace Loupe
         }
         void Changed()
         {
-            Sync(); SetPreview(true); QueueSave();
+            Sync(); QueueSave();
+        }
+        void ShowDuration()
+        {
+            Get<TextBlock>("TransitionValue").Text=Options.TransitionMs==0 ? "Instant" : Options.TransitionMs+" ms";
         }
         void SetEdges(bool keep)
         {
@@ -206,13 +224,15 @@ namespace Loupe
             syncing = true;
             var display = Monitor;
             RectI b = display.Bounds;
+            previewBounds=b;
             Get<TextBlock>("DisplayText").Text = "Display " + (Array.FindIndex(Screen.AllScreens,s => s.DeviceName == display.DeviceName)+1);
             Get<TextBlock>("Resolution").Text = b.Width + " × " + b.Height;
             Lens l = Options.Lens;
-            Get<Slider>("Magnification").Value=Options.Zoom;
-            Get<TextBlock>("ZoomValue").Text=FactorText;
-            Get<Button>("Zoom").Content=FactorText;
-            Preview.Factor=Options.Zoom;
+            Get<Slider>("Magnification").Value=Options.Magnification;
+            Get<Slider>("Transition").Value=Options.TransitionMs;
+            ShowDuration();
+            Get<TextBlock>("ScaleValue").Text=FactorText;
+            Get<Button>("MagnifiedPreview").Content=FactorText;
             Preview.Large=l.Large;
             Select("FullScreen",l.FullScreen);
             Select("Large",l.Large);
@@ -223,11 +243,10 @@ namespace Loupe
             Get<Panel>("FrameOptions").Visibility=l.FullScreen ? Visibility.Visible : Visibility.Collapsed;
             if (l.FullScreen)
             {
-                Preview.FrameView=l.On(b);
                 Get<RadioButton>("Uniform").IsChecked=!l.KeepEdges;
                 Get<RadioButton>("KeepEdges").IsChecked=l.KeepEdges;
-                Get<TextBlock>("UniformHint").Text=Options.Zoom==1 ? "At 1× the entire picture is visible."
-                    : "At "+FactorText+", the middle "+(100/Options.Zoom).ToString("0.#")+"% of the width and height fills the screen.";
+                Get<TextBlock>("UniformHint").Text=Options.Magnification==1 ? "At 1× the entire picture is visible."
+                    : "At "+FactorText+", the middle "+(100/Options.Magnification).ToString("0.#")+"% of the width and height fills the screen.";
                 Get<TextBlock>("SizeText").Text=b.Width+" × "+b.Height+" px";
             }
             else
@@ -236,10 +255,11 @@ namespace Loupe
                 SyncFit(l,b);
             }
             var tip=Get<TextBlock>("LensHint");
-            bool low=Options.Zoom==1;
-            tip.Text=low ? "Move Zoom above 1× to magnify." : "Hold right mouse to zoom. Release for 1×.";
+            bool low=Options.Magnification==1;
+            tip.Text=low ? "Set Scale above 1× to enlarge the picture." : "Hold right-click to magnify. Release for 1×.";
             tip.Foreground=low?BrushOf("#FFBF82"):soft;
             syncing = false;
+            SetPreview(true);
         }
         void SyncFit(Lens l,RectI b)
         {
@@ -290,18 +310,24 @@ namespace Loupe
             }
             menu.IsOpen = true;
         }
-        string FactorText { get { return Options.Zoom.ToString("0.##")+"×"; } }
+        string FactorText { get { return Options.Magnification.ToString("0.##")+"×"; } }
         void Select(string name,bool selected)
         {
             Button b=Get<Button>(name);
             b.Background=selected ? BrushOf("#374733") : Brushes.Transparent;
             b.Foreground=selected ? lime : soft;
         }
-        void SetPreview(bool zoom)
+        void SetPreview(bool magnified,bool animate=false)
         {
-            Preview.Magnified = zoom;
-            Select("Normal",!zoom);
-            Select("Zoom",zoom);
+            previewMotion.Move(magnified,Options.Magnification,animate ? Options.TransitionMs : 0);
+            Select("Normal",!magnified);
+            Select("MagnifiedPreview",magnified);
+        }
+        void RenderPreview(double scale)
+        {
+            Preview.Factor=scale;
+            Preview.Magnified=scale>1;
+            if (Options.Lens.FullScreen) Preview.FrameView=Options.Lens.On(previewBounds,scale);
         }
 
         void Hint(string text,bool warning)
@@ -315,7 +341,8 @@ namespace Loupe
             Get<TextBlock>("BindingText").Text = rebinding ? "…" : Options.Hotkey.ToString();
             Get<TextBlock>("KeyHeader").Text = rebinding ? "Press a new shortcut" : "Master switch";
             bool on=Control.Enabled;
-            string state = !on ? "Zoom off" : Live.Active ? "Zooming  " + FactorText : "Zoom on";
+            string state = !on ? "Loupe off" : !Live.Active ? "Loupe on"
+                : Control.Requested ? "Magnifying at " + FactorText : "Returning to 1×";
             Get<TextBlock>("Status").Text=state;
             Get<TextBlock>("Status").Foreground=on?lime:soft;
             Get<Border>("SwitchTrack").Background=on?lime:BrushOf("#454C4D");
@@ -326,14 +353,14 @@ namespace Loupe
             Get<TextBlock>("ReadyText").Text = on ? "Minimise for filming" : "Enable & minimise";
             if (!rebinding)
             {
-                if (ShortcutKey.Registered) Hint("Turns hold-to-zoom on or off, even when minimised.",false);
-                else if (ShortcutKey.LocalOnly) Hint("Windows limited the shortcut to Loupe. Use the switch above to enable zoom.",true);
+                if (ShortcutKey.Registered) Hint("Turns Loupe on or off, even when minimised.",false);
+                else if (ShortcutKey.LocalOnly) Hint("This shortcut only works inside Loupe. Use the switch above to turn it on.",true);
                 else Hint("Shortcut unavailable. Select a new key.",true);
             }
             if (testHint != null)
             {
                 ((Border)testHint.Parent).Visibility = Live.Active && Options.Lens.FullScreen ? Visibility.Hidden : Visibility.Visible;
-                testHint.Text = state + "      /      " + Options.Hotkey + " on or off      /      Hold right mouse for " + FactorText + "      /      Esc returns";
+                testHint.Text = state + "      /      " + Options.Hotkey + " on or off      /      Hold right-click for " + FactorText + "      /      Esc returns";
             }
         }
         void BeginChange()
@@ -409,7 +436,7 @@ namespace Loupe
         void PauseMouse()
         {
             Control.SetDown(false);
-            if (Live.Active) Live.Disable();
+            StopLive();
             mouse.Stop();
         }
         void ScheduleMouse()
@@ -421,7 +448,11 @@ namespace Loupe
             else
             {
                 mouse.Stop();
-                if (TestWindow==null && !fitting) Control.SetDown(false);
+                if (TestWindow==null && !fitting)
+                {
+                    Control.SetDown(false);
+                    StopLive();
+                }
             }
         }
         void ReadMouse()
@@ -432,22 +463,37 @@ namespace Loupe
         void ApplyHold()
         {
             if (closed || fitting) return;
-            if (Control.Requested && Options.Zoom>1 && (TestWindow!=null || CanSample))
+            if (!Control.Enabled || Options.Magnification<=1 || (TestWindow==null && !CanSample))
+                StopLive();
+            else
             {
-                if (!Live.Active)
-                {
-                    try { Live.Enable(Options.Lens.On(Monitor.Bounds)); }
-                    catch(Exception e)
-                    {
-                        State(); Hint("Couldn’t zoom. "+e.Message,true);
-                        ScheduleMouse();
-                        return;
-                    }
-                }
+                if (Control.Requested && !Live.Active) liveBounds=Monitor.Bounds;
+                State();
+                liveMotion.Move(Control.Requested,Options.Magnification,Options.TransitionMs);
             }
-            else if (Live.Active) Live.Disable();
-            State();
             ScheduleMouse();
+        }
+        void StopLive()
+        {
+            liveMotion.Stop();
+            if (Live.Active) Live.Disable();
+            State();
+        }
+        void RenderLive(double scale)
+        {
+            if (closed || fitting) return;
+            if (scale<=1) { StopLive(); return; }
+            bool starting=!Live.Active;
+            try
+            {
+                Live.Render(Options.Lens.On(liveBounds,scale));
+                if (starting) State();
+            }
+            catch(Exception e)
+            {
+                StopLive();
+                Hint("Couldn’t magnify the picture. "+e.Message,true);
+            }
         }
         void FitLens()
         {
@@ -481,10 +527,10 @@ namespace Loupe
             string error = null;
             try
             {
-                var clip = new Clip(file,Monitor.Bounds,Options.Lens,Options.Hotkey,Control);
+                var clip = new Clip(file,Monitor.Bounds,Options.Lens,Options.Hotkey,Control,Options.TransitionMs);
                 clip.ShowDialog();
                 error=clip.Error;
-                if (clip.Adjusted) { Sync(); SetPreview(true); Save(); }
+                if (clip.Adjusted) { Sync(); Save(); }
             }
             catch(Exception e) { error = e.Message; }
             finally

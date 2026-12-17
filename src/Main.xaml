@@ -127,9 +127,9 @@
      <TextBlock Text="Loupe" Margin="11,-2,0,0" FontSize="22" FontWeight="SemiBold"/>
     </StackPanel>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-     <Button Name="Power" Style="{StaticResource Flat}" ToolTip="Enable or disable hold-to-zoom">
+     <Button Name="Power" Style="{StaticResource Flat}" ToolTip="Turn right-click magnification on or off">
       <StackPanel Orientation="Horizontal">
-       <TextBlock Name="Status" Text="Zoom off" Foreground="{StaticResource Soft}" FontSize="13" VerticalAlignment="Center"/>
+       <TextBlock Name="Status" Text="Loupe off" Foreground="{StaticResource Soft}" FontSize="13" VerticalAlignment="Center"/>
        <Border Name="SwitchTrack" Margin="11,0,0,0" Height="20" Width="36" CornerRadius="10" Background="#454C4D">
         <Ellipse Name="SwitchKnob" Fill="#EAF0F0" Width="14" Height="14" Margin="3,0" HorizontalAlignment="Left"/>
        </Border>
@@ -148,7 +148,7 @@
   <Grid Grid.Row="1" Margin="26,24,26,24">
    <Grid.ColumnDefinitions><ColumnDefinition Width="430"/><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
    <Grid>
-    <Grid.RowDefinitions><RowDefinition Height="268"/><RowDefinition Height="72"/><RowDefinition Height="40"/></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="242"/><RowDefinition Height="49"/><RowDefinition Height="49"/><RowDefinition Height="40"/></Grid.RowDefinitions>
     <Border BorderBrush="#414A48" CornerRadius="11" BorderThickness="1" Background="#111518">
      <Grid>
       <Grid Name="ChartHost"/>
@@ -158,7 +158,7 @@
       <Border VerticalAlignment="Top" HorizontalAlignment="Right" Margin="11" CornerRadius="6" Background="#0C1012" Padding="2">
        <StackPanel Orientation="Horizontal">
         <Button Name="Normal" Content="1×" Width="40" Height="26" FontSize="13" Background="Transparent" BorderBrush="Transparent" Foreground="#B5BCB9" Padding="1" ToolTip="Preview the original"/>
-        <Button Name="Zoom" Content="4×" Width="54" Height="26" FontSize="13" Background="#374733" BorderBrush="Transparent" Foreground="{StaticResource Lime}" Padding="1" ToolTip="Preview the zoomed picture"/>
+        <Button Name="MagnifiedPreview" Content="4×" Width="54" Height="26" FontSize="13" Background="#374733" BorderBrush="Transparent" Foreground="{StaticResource Lime}" Padding="1" ToolTip="Preview the selected scale"/>
        </StackPanel>
       </Border>
       <Border Background="#E60C1012" Padding="7,4" CornerRadius="5" Margin="11,0,0,11" HorizontalAlignment="Left" VerticalAlignment="Bottom">
@@ -169,18 +169,28 @@
       </Border>
      </Grid>
     </Border>
-    <Grid Grid.Row="1">
-     <Grid.ColumnDefinitions><ColumnDefinition Width="60"/><ColumnDefinition Width="*"/><ColumnDefinition Width="78"/></Grid.ColumnDefinitions>
-     <TextBlock Text="Zoom" FontWeight="SemiBold" VerticalAlignment="Center"/>
+    <Grid Grid.Row="1" Margin="0,6,0,0">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="88"/><ColumnDefinition Width="*"/><ColumnDefinition Width="89"/></Grid.ColumnDefinitions>
+     <TextBlock Text="Scale" FontWeight="SemiBold" VerticalAlignment="Center"/>
      <Slider Grid.Column="1" Name="Magnification" Minimum="1" Maximum="8" Value="4" SmallChange=".25" LargeChange="1"
-             TickFrequency=".25" Height="32" AutomationProperties.Name="Magnification" ToolTip="1× to 8× in 0.25× steps. Use the arrow keys for precise changes."/>
+             TickFrequency=".25" Height="32" AutomationProperties.Name="Scale" ToolTip="1× to 8× in 0.25× steps. Use the arrow keys for precise changes."/>
      <Border Grid.Column="2" CornerRadius="6" Background="#2E3C28" Height="32" Margin="13,0,0,0">
-      <TextBlock Name="ZoomValue" Text="4×" HorizontalAlignment="Center" FontFamily="Consolas" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Lime}" VerticalAlignment="Center"/>
+      <TextBlock Name="ScaleValue" Text="4×" HorizontalAlignment="Center" FontFamily="Consolas" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Lime}" VerticalAlignment="Center"/>
      </Border>
     </Grid>
-    <Grid Grid.Row="2">
+    <Grid Grid.Row="2" Margin="0,0,0,7">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="88"/><ColumnDefinition Width="*"/><ColumnDefinition Width="89"/></Grid.ColumnDefinitions>
+     <TextBlock Text="Transition" FontWeight="SemiBold" VerticalAlignment="Center"/>
+     <Slider Grid.Column="1" Name="Transition" Minimum="0" Maximum="1000" Value="350" SmallChange="50" LargeChange="200"
+             TickFrequency="50" Height="32" AutomationProperties.Name="Transition time in milliseconds"
+             ToolTip="Time to reach the selected scale or return to 1×. Slide right for a slower change. Set to 0 for instant."/>
+     <Border Grid.Column="2" CornerRadius="6" Background="#262B2D" Height="32" Margin="13,0,0,0">
+      <TextBlock Name="TransitionValue" Text="350 ms" HorizontalAlignment="Center" FontFamily="Consolas" FontSize="14" Foreground="#EDF1EF" VerticalAlignment="Center"/>
+     </Border>
+    </Grid>
+    <Grid Grid.Row="3">
      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
-     <Button Name="Test" FontSize="13" Padding="4" Margin="0,0,5,0" ToolTip="Enable zoom, then hold the right mouse button. Esc returns.">
+     <Button Name="Test" FontSize="13" Padding="4" Margin="0,0,5,0" ToolTip="Turn on Loupe, then hold the right mouse button. Esc returns.">
       <StackPanel Orientation="Horizontal">
        <Path Stroke="#DCE5DF" StrokeThickness="1.45" Data="M5,0 L0,0 0,5 M11,0 L16,0 16,5 M16,11 L16,16 11,16 M5,16 L0,16 0,11" VerticalAlignment="Center"/>
        <TextBlock Margin="8,0,0,0" Text="Fullscreen test"/>
@@ -189,7 +199,7 @@
      <Button Grid.Column="1" FontSize="13" Name="Fit" Width="133" Margin="5,0" ToolTip="Drag the edges over your paused fullscreen footage">
       <StackPanel Orientation="Horizontal">
        <Path Stroke="#DCE5DF" StrokeThickness="1.35" Data="M0,4 L13,4 13,17 M4,0 L4,13 17,13" VerticalAlignment="Center"/>
-       <TextBlock Margin="8,0,0,0" Text="Fit to sight"/>
+       <TextBlock Margin="8,0,0,0" Text="Adjust lens"/>
       </StackPanel>
      </Button>
      <Button Grid.Column="2" Name="Open" Margin="5,0,0,0" FontSize="13" ToolTip="Play footage here. Space pauses, arrows seek and Esc closes the clip.">
@@ -202,14 +212,14 @@
    </Grid>
    <Grid Grid.Column="2">
     <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="57"/><RowDefinition Height="54"/><RowDefinition Height="*"/><RowDefinition Height="34"/></Grid.RowDefinitions>
-    <TextBlock Text="Zoom area" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Top"/>
+    <TextBlock Text="View mode" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Top"/>
     <Button Style="{StaticResource Flat}" Name="Defaults" HorizontalAlignment="Right" Margin="0,0,-5,0" ToolTip="Restore the original lens shape and position">
      <StackPanel Orientation="Horizontal"><Path Data="M1,1 L1,6 6,6 M1,6 A6,6 0 1 1 1,10" Stroke="#B4BDBA" StrokeThickness="1.35" VerticalAlignment="Center"/><TextBlock Margin="7,0,0,0" Text="Reset"/></StackPanel>
     </Button>
     <Border Grid.Row="1" Background="#101416" Padding="3" Height="42" CornerRadius="9" VerticalAlignment="Center">
      <Grid>
       <Grid.ColumnDefinitions><ColumnDefinition Width="102"/><ColumnDefinition Width="73"/><ColumnDefinition Width="76"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-      <Button Name="FullScreen" FontSize="13" Padding="1" BorderBrush="Transparent" ToolTip="Zoom across the entire display">
+      <Button Name="FullScreen" FontSize="13" Padding="1" BorderBrush="Transparent" ToolTip="Magnify the picture across the entire display">
        <StackPanel Orientation="Horizontal">
         <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M5,0 L0,0 0,4 M11,0 L16,0 16,4 M16,8 L16,12 11,12 M5,12 L0,12 0,8" VerticalAlignment="Center"/>
         <TextBlock Text="Full screen" Margin="6,0,0,0"/>
@@ -224,13 +234,13 @@
         <TextBlock Text="Large" Margin="6,0,0,0"/>
        </StackPanel>
       </Button>
-      <Button Grid.Column="2" Name="Round" FontSize="13" Padding="1" BorderBrush="Transparent" ToolTip="Round sight with adjustable diameter">
+      <Button Grid.Column="2" Name="Round" FontSize="13" Padding="1" BorderBrush="Transparent" ToolTip="Round lens with adjustable diameter">
        <StackPanel Orientation="Horizontal">
         <Ellipse Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5" Width="15" Height="15"/>
         <TextBlock Text="Round" Margin="5,0,0,0"/>
        </StackPanel>
       </Button>
-      <Button Grid.Column="3" Name="Box" FontSize="13" Padding="1" BorderBrush="Transparent" ToolTip="Rectangular sight with adjustable corners">
+      <Button Grid.Column="3" Name="Box" FontSize="13" Padding="1" BorderBrush="Transparent" ToolTip="Rectangular lens with adjustable corners">
        <StackPanel Orientation="Horizontal">
         <Rectangle Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5" Width="17" Height="14" RadiusX="3" RadiusY="3"/>
         <TextBlock Text="Box" Margin="4,0,0,0"/>
@@ -248,20 +258,20 @@
     </Button>
     <UniformGrid Grid.Row="3" Columns="1" Name="Sliders" Margin="0,2,0,0"/>
     <UniformGrid Grid.Row="3" Columns="1" Name="FrameOptions" Margin="0,7,0,4">
-     <RadioButton Name="Uniform" Style="{StaticResource FrameChoice}" Margin="0,0,0,5" AutomationProperties.Name="Uniform zoom">
+     <RadioButton Name="Uniform" Style="{StaticResource FrameChoice}" Margin="0,0,0,5" AutomationProperties.Name="Uniform scale">
       <StackPanel>
-       <TextBlock Text="Uniform zoom" FontWeight="SemiBold"/>
+       <TextBlock Text="Uniform scale" FontWeight="SemiBold"/>
        <TextBlock Name="UniformHint" Margin="0,4,0,0" FontSize="13" TextWrapping="Wrap" Foreground="#B9C4C0"/>
       </StackPanel>
      </RadioButton>
      <RadioButton Name="KeepEdges" Style="{StaticResource FrameChoice}" Margin="0,5,0,0" AutomationProperties.Name="Keep edges visible">
       <StackPanel>
        <TextBlock Text="Keep edges visible" FontWeight="SemiBold"/>
-       <TextBlock Margin="0,4,0,0" FontSize="13" TextWrapping="Wrap" Foreground="#B9C4C0" Text="Zoom the centre and compress the edges to keep the whole picture in view."/>
+       <TextBlock Margin="0,4,0,0" FontSize="13" TextWrapping="Wrap" Foreground="#B9C4C0" Text="Enlarge the centre and compress the edges to keep the whole picture in view."/>
       </StackPanel>
      </RadioButton>
     </UniformGrid>
-    <TextBlock Name="LensHint" Grid.Row="4" Foreground="#B9C4C0" VerticalAlignment="Center" FontSize="13" Text="Hold right mouse to zoom. Release for 1×."/>
+    <TextBlock Name="LensHint" Grid.Row="4" Foreground="#B9C4C0" VerticalAlignment="Center" FontSize="13" Text="Hold right-click to magnify. Release for 1×."/>
    </Grid>
   </Grid>
   <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Rule}" Background="#1C2022">
@@ -275,7 +285,7 @@
     </Button>
     <StackPanel Grid.Column="1" Margin="15,0,14,0" VerticalAlignment="Center">
      <TextBlock Name="KeyHeader" Text="Master switch" FontWeight="SemiBold"/>
-     <TextBlock Name="Hint" Text="Turns hold-to-zoom on or off." TextWrapping="Wrap" Foreground="{StaticResource Soft}" FontSize="13" Margin="0,2,0,0"/>
+     <TextBlock Name="Hint" Text="Turns Loupe on or off." TextWrapping="Wrap" Foreground="{StaticResource Soft}" FontSize="13" Margin="0,2,0,0"/>
     </StackPanel>
     <Button Name="Ready" Grid.Column="2" Height="44" Background="{StaticResource Lime}" BorderBrush="{StaticResource Lime}" Foreground="#14200F" Padding="21,4">
      <StackPanel Orientation="Horizontal">

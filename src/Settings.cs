@@ -47,22 +47,24 @@ namespace Loupe
         internal Lens Circular = Round(), Rectangular = new Lens(), Large = Expanded();
         internal readonly Lens Full = new Lens { FullScreen=true };
         internal const int FullPreset = 3;
+        internal const int DefaultTransitionMs = 350;
+        internal int TransitionMs = DefaultTransitionMs;
         internal int Preset = FullPreset;
         internal bool UseCircle { get { return Preset==1; } }
         internal Lens Lens { get { return Preset==FullPreset ? Full : Preset==2 ? Large : UseCircle ? Circular : Rectangular; } }
-        internal double Zoom
+        internal double Magnification
         {
             get { return Lens.Factor; }
             set { Full.Factor=Large.Factor=Circular.Factor=Rectangular.Factor=Math.Round(Math.Min(8,Math.Max(1,value))*4)/4; }
         }
         internal void ResetFit()
         {
-            double factor=Zoom;
+            double factor=Magnification;
             if (Preset==FullPreset) return;
             if (Preset==2) Large=Expanded();
             else if (UseCircle) Circular=Round();
             else Rectangular=new Lens();
-            Zoom=factor;
+            Magnification=factor;
         }
         internal Shortcut Hotkey = Shortcut.Default;
         internal string DisplayName = "";
@@ -77,8 +79,9 @@ namespace Loupe
                 bool legacy = s.Length == 9 && s[0] == "Loupe 1";
                 bool prior = s.Length==14 && s[0]=="Loupe 2";
                 bool previous = s.Length==17 && s[0]=="Loupe 3";
-                bool current = s.Length==18 && s[0]=="Loupe 4";
-                if (!legacy && !prior && !previous && !current) return;
+                bool hasFullScreen = s.Length==18 && s[0]=="Loupe 4";
+                bool hasTransition = s.Length==19 && s[0]=="Loupe 5";
+                if (!legacy && !prior && !previous && !hasFullScreen && !hasTransition) return;
                 int[] n = new int[s.Length-2];
                 for (int i=0; i<n.Length; i++) if (!int.TryParse(s[i+1], NumberStyles.Integer, CultureInfo.InvariantCulture, out n[i])) return;
                 Rectangular.Width = Lens.Clamp(n[0],80,480) / 8 * 8;
@@ -95,7 +98,7 @@ namespace Loupe
                     Circular.Radius=Circular.Width/2;
                     Circular.X=Lens.Clamp(n[9],-96,96)/4*4;
                     Circular.Y=Lens.Clamp(n[10],-96,96)/4*4;
-                    Zoom=n[11]/4.0;
+                    Magnification=n[11]/4.0;
                     if (!prior)
                     {
                         Large.Width=Large.Height=Lens.Clamp(n[12],Lens.LargeMin,Lens.LargeMax)/4*4;
@@ -104,10 +107,11 @@ namespace Loupe
                         Large.Y=Lens.Clamp(n[14],-96,96)/4*4;
                         // Start older installations in full screen once. Keep
                         // every saved fit, shortcut, monitor and magnification.
-                        if (current)
+                        if (hasFullScreen || hasTransition)
                         {
                             Preset=Lens.Clamp(n[7],0,FullPreset);
                             Full.KeepEdges=n[15]==1;
+                            if (hasTransition) TransitionMs=Lens.Clamp(n[16],0,1000)/50*50;
                         }
                     }
                 }
@@ -121,10 +125,10 @@ namespace Loupe
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(file));
                 int[] n = { Rectangular.Width, Rectangular.Height, Rectangular.X, Rectangular.Y, Rectangular.Radius,
-                    Hotkey.Code, (int)Hotkey.Modifiers, Preset, Circular.Width, Circular.X, Circular.Y, (int)Math.Round(Zoom*4),
-                    Large.Width,Large.X,Large.Y,Full.KeepEdges ? 1 : 0 };
+                    Hotkey.Code, (int)Hotkey.Modifiers, Preset, Circular.Width, Circular.X, Circular.Y, (int)Math.Round(Magnification*4),
+                    Large.Width,Large.X,Large.Y,Full.KeepEdges ? 1 : 0,TransitionMs };
                 string[] lines = new string[n.Length+2];
-                lines[0]="Loupe 4";
+                lines[0]="Loupe 5";
                 lines[lines.Length-1]=DisplayName;
                 for(int i=0; i<n.Length; i++) lines[i+1] = n[i].ToString(CultureInfo.InvariantCulture);
                 File.WriteAllLines(file + ".tmp",lines);

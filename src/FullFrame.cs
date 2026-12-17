@@ -5,10 +5,10 @@ using Rect = System.Windows.Rect;
 
 namespace Loupe
 {
-    internal struct ZoomTile
+    internal struct FrameTile
     {
         internal readonly Rectangle Source, Destination;
-        internal ZoomTile(Rectangle source, Rectangle destination)
+        internal FrameTile(Rectangle source, Rectangle destination)
         {
             Source = source;
             Destination = destination;
@@ -33,17 +33,17 @@ namespace Loupe
             if (!keepEdges || factor == 1)
             {
                 layout.Crop = Rectangle.Inflate(screen,-Inset(screen.Width,factor),-Inset(screen.Height,factor));
-                layout.ScreenTiles = new[] { new ZoomTile(layout.Crop,screen) };
+                layout.ScreenTiles = new[] { new FrameTile(layout.Crop,screen) };
                 return layout;
             }
 
             int[] sx = Cuts(screen.Left,screen.Width,factor), sy = Cuts(screen.Top,screen.Height,factor);
             int[] dx = Cuts(screen.Left,screen.Width,1), dy = Cuts(screen.Top,screen.Height,1);
-            var tiles = new ZoomTile[(dx.Length-1)*(dy.Length-1)];
+            var tiles = new FrameTile[(dx.Length-1)*(dy.Length-1)];
             int n = 0;
             for (int y=0; y<dy.Length-1; y++)
                 for (int x=0; x<dx.Length-1; x++)
-                    tiles[n++] = new ZoomTile(Rectangle.FromLTRB(sx[x],sy[y],sx[x+1],sy[y+1]),
+                    tiles[n++] = new FrameTile(Rectangle.FromLTRB(sx[x],sy[y],sx[x+1],sy[y+1]),
                                               Rectangle.FromLTRB(dx[x],dy[y],dx[x+1],dy[y+1]));
             layout.ScreenTiles = tiles;
             return layout;
@@ -78,7 +78,7 @@ namespace Loupe
         internal static void Draw(DrawingContext dc, Layout view, Rect viewport, Action paint)
         {
             Rectangle b = view.Mask;
-            foreach (ZoomTile tile in view.ScreenTiles)
+            foreach (FrameTile tile in view.ScreenTiles)
             {
                 Rectangle d = tile.Destination, s = tile.Source;
                 double left = viewport.X + Math.Round((d.Left-b.Left)*viewport.Width/b.Width);

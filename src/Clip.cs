@@ -22,17 +22,22 @@ namespace Loupe
         readonly Shortcut shortcut;
         readonly Hold hold;
         readonly Video surface;
+        readonly ScaleTransition motion;
+        readonly int duration;
         bool paused, ended, closed;
-        internal bool Magnified { get { return hold.Requested && lens.Factor > 1; } }
+        internal bool Magnified { get { return layout.Factor > 1; } }
+        internal double CurrentScale { get { return layout.Factor; } }
         internal bool Ready { get; private set; }
         internal bool Adjusted { get; private set; }
         internal string Error { get; private set; }
 
-        internal Clip(string path, ScreenRect monitor, Lens lens, Shortcut key, Hold control)
+        internal Clip(string path, ScreenRect monitor, Lens lens, Shortcut key, Hold control, int transitionMs)
         {
             screen = monitor;
             this.lens = lens;
-            layout = lens.On(monitor);
+            layout = lens.On(monitor,1);
+            duration = transitionMs;
+            motion = new ScaleTransition(SetScale);
             shortcut = key;
             hold = control;
             Title = "Loupe  /  Playback";
@@ -45,7 +50,8 @@ namespace Loupe
             Width = Height = 1;
             Content = surface = new Video(this);
             hold.Attach(this);
-            hold.Changed += surface.InvalidateVisual;
+            hold.Changed += ApplyHold;
+            Deactivated += delegate { motion.Stop(); SetScale(1); };
             SourceInitialized += delegate { Position(); };
             Loaded += delegate
             {
@@ -80,7 +86,18 @@ namespace Loupe
                 player.Pause();
                 if (player.NaturalDuration.HasTimeSpan) Seek(player.NaturalDuration.TimeSpan.TotalSeconds);
             };
-            Closed += delegate { closed = true; hold.Changed -= surface.InvalidateVisual; player.Close(); };
+            Closed += delegate { closed = true; hold.Changed -= ApplyHold; motion.Stop(); player.Close(); };
+        }
+
+        void ApplyHold()
+        {
+            motion.Move(hold.Requested,lens.Factor,hold.Enabled ? duration : 0);
+        }
+
+        void SetScale(double scale)
+        {
+            layout=lens.On(screen,scale);
+            surface.InvalidateVisual();
         }
 
         void Position()
@@ -123,10 +140,12 @@ namespace Loupe
                 paused = true;
                 player.Pause();
                 hold.SetDown(false);
+                motion.Stop();
+                SetScale(1);
                 if (IsMouseCaptured) ReleaseMouseCapture();
                 if (Fit.Edit(screen,lens))
                 {
-                    layout=lens.On(screen);
+                    layout=lens.On(screen,1);
                     Adjusted=true;
                 }
                 surface.InvalidateVisual();
@@ -183,7 +202,7 @@ namespace Loupe
                     Rect lens = new Rect(m.X - monitor.X, m.Y - monitor.Y, m.Width, m.Height);
                     double radius = owner.layout.Radius;
                     dc.PushClip(new RectangleGeometry(lens, radius, radius));
-                    dc.PushTransform(new ScaleTransform(owner.lens.Factor, owner.lens.Factor, monitor.Width / 2, monitor.Height / 2));
+                    dc.PushTransform(new ScaleTransform(owner.layout.Factor, owner.layout.Factor, monitor.Width / 2, monitor.Height / 2));
                     dc.DrawVideo(p, video);
                     dc.Pop();
                     dc.Pop();
