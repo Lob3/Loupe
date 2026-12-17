@@ -42,7 +42,7 @@ class OverlayCheck : Form
         if (oldFrame)
         {
             // The original magenta ring must disappear. A bright cyan background
-            // makes any extra artwork outside the zoom area easy to detect.
+            // makes any extra artwork outside the lens easy to detect.
             e.Graphics.Clear(Color.Cyan);
             e.Graphics.FillEllipse(Brushes.Magenta,x-252,y-252,504,504);
             using(var b = new SolidBrush(ink)) e.Graphics.FillEllipse(b,x-140,y-140,280,280);
@@ -184,7 +184,7 @@ class OverlayCheck : Form
         return true;
     }
 
-    static bool Tiled(Rectangle bounds,ZoomTile[] tiles,bool source)
+    static bool Tiled(Rectangle bounds,FrameTile[] tiles,bool source)
     {
         long area=0;
         for(int i=0; i<tiles.Length; ++i)
@@ -215,9 +215,9 @@ class OverlayCheck : Form
                 && Math.Abs(mid.Source.Width-mid.Destination.Width/l.Factor)<=2
                 && Math.Abs(mid.Source.Height-mid.Destination.Height/l.Factor)<=2;
         }
-        Check(valid,"full screen coverage, centred zoom and gap-free edges at 29 levels "+bounds);
+        Check(valid,"full screen coverage, centred magnification and gap-free edges at 29 levels "+bounds);
     }
-    static bool CheckCoverage(Point pt,IntPtr card,bool zoom)
+    static bool CheckCoverage(Point pt,IntPtr card,bool magnified)
     {
         if(GetAncestor(WindowFromPoint(pt),2)!=card) throw new Exception("Test window is covered.");
         using(var b=Patch(pt,480,300))
@@ -231,7 +231,7 @@ class OverlayCheck : Form
                 foreach (int r in new[]{ 128, 145, 200, 248, 256, 260, 262, 264, 268, 284, 298 })
                 {
                     Color c=b.GetPixel(480+(int)Math.Round(r*Math.Cos(a)),300+(int)Math.Round(r*Math.Sin(a)));
-                    bool valid = zoom
+                    bool valid = magnified
                         ? (r<268 && Matches(c,ink)) || (r>256 && Matches(c,Color.Cyan))
                         : Matches(c,r<140 ? ink : r<252 ? Color.Magenta : Color.Cyan);
                     if (!valid)
@@ -279,7 +279,7 @@ class OverlayCheck : Form
                     }
                     candidate.Factor=4;
                 }
-                Check(ok,"fixed aperture and centre across 29 zoom levels "+bounds);
+                Check(ok,"fixed aperture and centre across 29 scale settings "+bounds);
             }
             Rectangle monitor = Screen.PrimaryScreen.Bounds;
             Point center = new Point(monitor.X + monitor.Width/2,monitor.Y + monitor.Height/2);
@@ -297,12 +297,12 @@ class OverlayCheck : Form
                 overlay.Enable(layout); Pump(340);
                 Check(WindowFromPoint(center) == card.Handle, "mouse passes through");
                 Check(GetForegroundWindow() == focus, "no focus change");
-                bool zoom = CheckPatch(center, ink, 80,card.Handle);
+                bool magnified = CheckPatch(center, ink, 80,card.Handle);
                 card.second = true; card.Refresh(); Pump(190);
                 bool live = CheckPatch(center, alt, 80,card.Handle);
                 overlay.Disable(); Pump(140);
                 Check(CheckPatch(center,alt,20,card.Handle), "clean switch off");
-                Check(zoom, "4x in display capture, rounded mask and unchanged surroundings");
+                Check(magnified, "4x in display capture, rounded mask and unchanged surroundings");
                 Check(live, "live change without feedback");
                 overlay.Enable(layout); Pump(170);
                 Check(CheckPatch(center,alt,80,card.Handle), "repeat activation");
@@ -336,7 +336,13 @@ class OverlayCheck : Form
                 frame.KeepEdges=true;
                 overlay.Enable(frame.On(monitor)); Pump(270);
                 Check(CheckPatch(center,ink,50,card.Handle) && CheckEdges(monitor,card.Handle,true),
-                      "keep edges retains all four sides and corners at 2.5x centre zoom");
+                      "keep edges retains all four sides and corners at 2.5x centre magnification");
+                foreach (double factor in new[] { 2.0, 1.5, 1.25, 1.5, 2.0, 2.5 })
+                {
+                    overlay.Render(frame.On(monitor,factor)); Pump(85);
+                    Check(CheckPatch(center,ink,(int)(20*factor),card.Handle) && CheckEdges(monitor,card.Handle,true),
+                          "live scale "+factor+"× retains all four edges while changing direction");
+                }
                 overlay.Disable(); Pump(140);
                 Check(CheckPatch(center,ink,20,card.Handle) && CheckEdges(monitor,card.Handle,true),"full display restored at 1x");
             }
